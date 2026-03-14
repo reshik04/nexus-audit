@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus-Audit | Legal AI Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c6aff;
+    --accent2: #00d4aa;
+    --danger: #ff4d6d;
+    --warning: #ffb703;
+    --text: #e2e2f0;
+    --muted: #6b6b8a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; min-height: 100vh; }
+
+  header {
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 600; color: var(--accent); letter-spacing: 2px; }
+  .logo span { color: var(--accent2); }
+
+  .status-badge { font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 6px 14px; border-radius: 20px; font-weight: 600; letter-spacing: 1px; }
+  .status-idle { background: rgba(107,107,138,0.15); color: var(--muted); border: 1px solid rgba(107,107,138,0.3); }
+  .status-running { background: rgba(124,106,255,0.15); color: var(--accent); border: 1px solid rgba(124,106,255,0.3); }
+  .status-review { background: rgba(255,183,3,0.15); color: var(--warning); border: 1px solid rgba(255,183,3,0.3); }
+  .status-approved { background: rgba(0,212,170,0.15); color: var(--accent2); border: 1px solid rgba(0,212,170,0.3); }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px; }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 60px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: var(--surface);
+    margin-bottom: 40px;
+  }
+  .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: rgba(124,106,255,0.05); }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; }
+  .upload-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+  .upload-sub { font-size: 13px; color: var(--muted); }
+  .upload-btn {
+    margin-top: 20px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .upload-btn:hover { background: #9580ff; transform: translateY(-1px); }
+  #fileInput { display: none; }
+
+  .progress-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 40px;
+    display: none;
+  }
+  .progress-title { font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 20px; }
+  .progress-log { font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 2; }
+  .progress-line { opacity: 0; animation: fadeIn 0.3s forwards; }
+  .progress-line.done { color: var(--accent2); }
+  .progress-line.error { color: var(--danger); }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 40px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; text-align: center; transition: border-color 0.2s; }
+  .stat-card:hover { border-color: var(--accent); }
+  .stat-number { font-family: 'IBM Plex Mono', monospace; font-size: 36px; font-weight: 600; margin-bottom: 6px; }
+  .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .color-danger { color: var(--danger); }
+  .color-warning { color: var(--warning); }
+  .color-accent { color: var(--accent); }
+  .color-accent2 { color: var(--accent2); }
+
+  .metadata-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; margin-bottom: 32px; display: flex; gap: 32px; font-size: 12px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; flex-wrap: wrap; }
+  .metadata-bar strong { color: var(--text); }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .section-title { font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+
+  .finding-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 16px; transition: all 0.2s; position: relative; overflow: hidden; }
+  .finding-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .finding-card.high::before { background: var(--danger); }
+  .finding-card.medium::before { background: var(--warning); }
+  .finding-card.hallucination-card::before { background: var(--accent); }
+  .finding-card.decided { opacity: 0.5; }
+
+  .finding-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; gap: 16px; }
+  .finding-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .tag { font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 3px 10px; border-radius: 4px; font-weight: 600; }
+  .tag-high { background: rgba(255,77,109,0.15); color: var(--danger); }
+  .tag-medium { background: rgba(255,183,3,0.15); color: var(--warning); }
+  .tag-hallucination { background: rgba(124,106,255,0.15); color: var(--accent); }
+  .tag-source { background: rgba(255,255,255,0.05); color: var(--muted); }
+
+  .finding-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .finding-content { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+  .finding-reason { font-size: 12px; color: var(--accent); font-family: 'IBM Plex Mono', monospace; margin-bottom: 16px; }
+
+  .actions { display: flex; gap: 10px; align-items: center; }
+  .note-input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; color: var(--text); font-family: 'IBM Plex Sans', sans-serif; outline: none; transition: border-color 0.2s; }
+  .note-input:focus { border-color: var(--accent); }
+  .note-input::placeholder { color: var(--muted); }
+
+  .btn { padding: 8px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; font-family: 'IBM Plex Sans', sans-serif; transition: all 0.15s; white-space: nowrap; }
+  .btn-approve { background: rgba(0,212,170,0.15); color: var(--accent2); border: 1px solid rgba(0,212,170,0.3); }
+  .btn-approve:hover { background: rgba(0,212,170,0.25); transform: translateY(-1px); }
+  .btn-reject { background: rgba(255,77,109,0.15); color: var(--danger); border: 1px solid rgba(255,77,109,0.3); }
+  .btn-reject:hover { background: rgba(255,77,109,0.25); transform: translateY(-1px); }
+
+  .decision-label { font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 6px 14px; border-radius: 6px; font-weight: 600; }
+  .decision-approved { background: rgba(0,212,170,0.1); color: var(--accent2); }
+  .decision-rejected { background: rgba(255,77,109,0.1); color: var(--danger); }
+
+  .submit-bar { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 16px 40px; display: flex; align-items: center; justify-content: space-between; }
+  .submit-info { font-size: 13px; color: var(--muted); }
+  .submit-info span { color: var(--accent2); font-weight: 600; }
+  .btn-submit { background: var(--accent); color: white; padding: 12px 32px; border-radius: 8px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; font-family: 'IBM Plex Sans', sans-serif; transition: all 0.2s; }
+  .btn-submit:hover { background: #9580ff; transform: translateY(-1px); }
+  .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .success-banner { background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.3); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; color: var(--accent2); font-size: 14px; display: none; }
+  #resultsSection { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">NEXUS<span>-</span>AUDIT</div>
+  <div id="systemVerdict" class="status-badge status-idle">READY</div>
+</header>
+
+<div class="container">
+
+  <div id="uploadSection">
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-icon">📄</div>
+      <div class="upload-title">Upload Legal Contract</div>
+      <div class="upload-sub">Drop your PDF here or click to browse</div>
+      <div class="upload-sub" style="margin-top:8px;font-size:11px;">
+        Supports any legal contract, agreement, or compliance document
+      </div>
+      <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+        Choose PDF
+      </button>
+      <input type="file" id="fileInput" accept=".pdf" onchange="handleFileSelect(event)" />
+    </div>
+  </div>
+
+  <div class="progress-box" id="progressBox">
+    <div class="progress-title">// Pipeline Running</div>
+    <div class="progress-log" id="progressLog"></div>
+  </div>
+
+  <div id="resultsSection">
+    <div id="successBanner" class="success-banner"></div>
+    <div class="metadata-bar" id="metadataBar"></div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="section-header">
+      <div class="section-title">// Findings — Pending Review</div>
+      <div style="font-size:12px;color:var(--muted)" id="progressText"></div>
+    </div>
+    <div id="findingsContainer"></div>
+  </div>
+
+</div>
+
+<div class="submit-bar">
+  <div class="submit-info">
+    <span id="decidedCount">0</span> of <span id="totalCount">0</span> findings reviewed
+  </div>
+  <button class="btn-submit" id="submitBtn" disabled onclick="submitDecisions()">
+    Submit to System →
+  </button>
+</div>
+
+<script>
+  let reportData = null;
+  let decisions = {};
+
+  const uploadZone = document.getElementById('uploadZone');
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') uploadFile(file);
+  });
+
+  function handleFileSelect(event) {
+    const file = event.target.files[0];
+    if (file) uploadFile(file);
+  }
+
+  async function uploadFile(file) {
+    document.getElementById('uploadSection').style.display = 'none';
+    document.getElementById('progressBox').style.display = 'block';
+
+    const badge = document.getElementById('systemVerdict');
+    badge.textContent = 'RUNNING';
+    badge.className = 'status-badge status-running';
+
+    const formData = new FormData();
+    formData.append('file', file);
+    await fetch('/api/upload', { method: 'POST', body: formData });
+
+    listenToProgress();
+  }
+
+  function listenToProgress() {
+    const log = document.getElementById('progressLog');
+    const es = new EventSource('/api/progress');
+
+    es.onmessage = async (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.message === '__done__') {
+        es.close();
+        if (data.status === 'complete') await loadResults();
+        return;
+      }
+
+      const line = document.createElement('div');
+      line.className = 'progress-line' +
+        (data.message.startsWith('✅') ? ' done' : data.message.startsWith('❌') ? ' error' : '');
+      line.innerHTML = (data.message.startsWith('🤖') || data.message.startsWith('📄') ||
+        data.message.startsWith('🕸️') || data.message.startsWith('🛡️'))
+        ? `<span class="spinner"></span>${data.message}`
+        : data.message;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    };
+  }
+
+  async function loadResults() {
+    const res = await fetch('/api/results');
+    reportData = await res.json();
+    document.getElementById('progressBox').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+    renderResults(reportData);
+  }
+
+  function renderResults(data) {
+    const badge = document.getElementById('systemVerdict');
+    badge.textContent = data.system_verdict;
+    badge.className = 'status-badge ' + (data.system_verdict === 'APPROVED' ? 'status-approved' : 'status-review');
+
+    document.getElementById('metadataBar').innerHTML = `
+      <div>FILE: <strong>${data.metadata?.source_file || 'N/A'}</strong></div>
+      <div>PIPELINE: <strong>PyMuPDF → Groq → Neo4j → Agents → Guardrail</strong></div>
+      <div>JUDGE: <strong>LLaMA 3.3 70B</strong></div>
+    `;
+
+    const s = data.stats;
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-card"><div class="stat-number color-accent">${s.total_findings}</div><div class="stat-label">Total Findings</div></div>
+      <div class="stat-card"><div class="stat-number color-danger">${s.high_risk}</div><div class="stat-label">High Risk</div></div>
+      <div class="stat-card"><div class="stat-number color-warning">${s.medium_risk}</div><div class="stat-label">Medium Risk</div></div>
+      <div class="stat-card"><div class="stat-number color-accent2">${s.hallucinations}</div><div class="stat-label">Hallucinations</div></div>
+    `;
+
+    document.getElementById('totalCount').textContent = data.findings.length;
+    document.getElementById('findingsContainer').innerHTML = data.findings.map(renderFinding).join('');
+  }
+
+  function renderFinding(f) {
+    const isH = f.type === 'hallucination';
+    const cardClass = isH ? 'hallucination-card' : f.risk_level.toLowerCase();
+    const tagClass = isH ? 'tag-hallucination' : (f.risk_level === 'High' ? 'tag-high' : 'tag-medium');
+
+    const contextHTML = isH ? `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div style="background:rgba(255,77,109,0.05);border:1px solid rgba(255,77,109,0.2);border-radius:8px;padding:14px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--danger);margin-bottom:8px;font-family:'IBM Plex Mono',monospace;">
+            ⚡ AI Claimed
+          </div>
+          <div style="font-size:13px;color:var(--text);line-height:1.5;">
+            ${f.content || 'No claim recorded'}
+          </div>
+        </div>
+        <div style="background:rgba(0,212,170,0.05);border:1px solid rgba(0,212,170,0.2);border-radius:8px;padding:14px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--accent2);margin-bottom:8px;font-family:'IBM Plex Mono',monospace;">
+            📄 Original Contract Says
+          </div>
+          <div style="font-size:13px;color:var(--text);line-height:1.5;">
+            ${f.original_clause || 'Not found in contract'}
+          </div>
+        </div>
+      </div>
+      <div style="background:rgba(255,183,3,0.05);border:1px solid rgba(255,183,3,0.2);border-radius:8px;padding:12px;margin-bottom:16px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--warning);margin-bottom:6px;font-family:'IBM Plex Mono',monospace;">
+          🔍 Why Flagged
+        </div>
+        <div style="font-size:13px;color:var(--text);line-height:1.5;">
+          ${f.why_flagged || 'Claim not supported by source contract'}
+        </div>
+      </div>
+    ` : `
+      <div class="finding-content">${f.content}</div>
+      ${f.risk_reason ? `<div class="finding-reason">⚡ ${f.risk_reason}</div>` : ''}
+    `;
+
+    return `
+      <div class="finding-card ${cardClass}" id="card_${f.id}">
+        <div class="finding-top">
+          <div class="finding-meta">
+            <span class="tag ${tagClass}">${isH ? '⚠ HALLUCINATION' : f.risk_level.toUpperCase()}</span>
+            ${f.section !== 'N/A' ? `<span class="tag tag-source">§ ${f.section}</span>` : ''}
+            <span class="tag tag-source">${f.source}</span>
+          </div>
+          <div id="decision_${f.id}"></div>
+        </div>
+        <div class="finding-title">${isH ? '🚨 ' + (f.content?.substring(0, 60) + '...' || 'Hallucination Detected') : f.title}</div>
+        ${contextHTML}
+        <div class="actions">
+          <input class="note-input" id="note_${f.id}" placeholder="Add reviewer note for this finding..." />
+          <button class="btn btn-approve" onclick="decide('${f.id}', 'approved')">✓ Approve</button>
+          <button class="btn btn-reject" onclick="decide('${f.id}', 'rejected')">✗ Reject</button>
+        </div>
+      </div>`;
+  }
+
+  function decide(id, verdict) {
+    const note = document.getElementById(`note_${id}`).value;
+    decisions[id] = { finding_id: id, verdict, reviewer_note: note, timestamp: '' };
+
+    document.getElementById(`decision_${id}`).innerHTML =
+      `<span class="decision-label decision-${verdict}">${verdict === 'approved' ? '✓ APPROVED' : '✗ REJECTED'}</span>`;
+    document.getElementById(`card_${id}`).classList.add('decided');
+
+    const decided = Object.keys(decisions).length;
+    document.getElementById('decidedCount').textContent = decided;
+    document.getElementById('progressText').textContent = `${decided}/${reportData.findings.length} reviewed`;
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  async function submitDecisions() {
+    const btn = document.getElementById('submitBtn');
+    btn.textContent = 'Saving...';
+    btn.disabled = true;
+
+    const res = await fetch('/api/decisions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decisions: Object.values(decisions) })
+    });
+    const result = await res.json();
+
+    const banner = document.getElementById('successBanner');
+    banner.style.display = 'block';
+    banner.innerHTML = `✅ Saved — ${result.approved} approved, ${result.rejected} rejected. Total decisions: ${result.total_decisions}`;
+    btn.textContent = 'Submitted ✓';
+  }
+</script>
+</body>
+</html>
